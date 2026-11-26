@@ -5,7 +5,62 @@ Cada versão só é fechada com `npm run verificar` passando.
 | Ambiente | Versão |
 |---|---|
 | Produção | — (ainda não publicada) |
-| Dev (local) | v24 (em validação — v22 já na main; v23 e v24 ainda não publicadas) |
+| Dev (local) | v26 (em validação — v24 na main do fork; v25 e v26 ainda sem commit) |
+
+## v26 — 26/11/2026 — IAT e IST
+
+- Administração → Segurança do Trabalho: o botão **Novo acidente** passa a se chamar **Nova Ocorrência**; novos botões
+  **Nova IAT** e **Nova IST**, e sub-abas **Ocorrências · IAT · IST** com os informativos salvos (abrir e excluir).
+- **IAT** (planilha SMS-IAT, aba "IAT"): mesmas seções I–IX, rótulos e listas suspensas — Tabelas 13, 14, 15 e 17 do
+  eSocial (com busca por código ou descrição; a descrição aparece como no PROCV da planilha), Tipo de Acidente
+  (Típico, Doença Ocupacional, Trajeto), Sim/Não, sexo, estado civil, UF e lateralidade. Evidências com "Sim" pedem o
+  PDF do documento; plano de ação com 4 linhas; relatório fotográfico com as 6 fotos e legendas da planilha.
+  Obra do Cadastro de obras; Engenheiro Residente vem da Engenharia do cadastro (a aba Base é ignorada nesses campos).
+- **IAT Metrocasa**: sub-aba que aparece quando o Cliente da obra é a Metrocasa. Já vem preenchida a partir da IAT
+  (mesmas fórmulas da aba "IAT Metrocasa", inclusive Incidente/Acidente pelo afastamento) e o usuário só complementa o
+  que faltar; sem tudo preenchido, não gera o PDF nem o e-mail.
+- **IST** (planilha SMS-IST): sub-abas **IST** e **Contra-Relatório** (12 fotos cada), número sequencial, Classificação
+  da Ocorrência pela lista "Ocorrências" da aba Base, potencial de multa em R$, ações imediatas e plano de ação (prazo
+  inteiro ≥ 1, como a validação da planilha).
+- **Gerar PDF**: folha com a mesma grade, mesclagens e textos das planilhas, impressa pelo navegador ("Salvar como
+  PDF"). **Enviar por e-mail**: abre o programa de e-mail com destinatário (acidentes@unitaengenharia.com.br ou, na
+  Metrocasa, comunicacao.acidentes@metrocasa.com.br), assunto e resumo; o PDF é anexado pelo usuário.
+- Ajustes (26/11/2026): aviso do prazo da CAT no eSocial em vermelho; títulos das seções em laranja; listas suspensas
+  das tabelas do eSocial no padrão do sistema (`ui/busca-lista.js`, a mesma do de-para de obras); **Nº da CAT e Nº da
+  IST automáticos** — sempre o último + 1 (o previsto aparece ao abrir e o definitivo é dado na hora de salvar).
+- Quase acidente: **Função** e **Nome da empresa** saem do formulário (como acidentado, parte do corpo e dias).
+- **Cadastro de obras → Cadastrar e-mails**: e-mails das pessoas de cada obra (incluir, remover, salvar; contagem no
+  botão). Na IAT, IAT Metrocasa e IST, **Enviar por e-mail** coloca esses e-mails em cópia e a ficha preenchida no
+  corpo (`PUT /api/obras/cadastro/:id/emails`; guardados no cadastro, sem mudança de banco). O Cadastro de obras passa a
+  listar também as obras que só existem no cadastro.
+- **Envio automático com o PDF anexado** (26/11/2026): **Gerar PDF** passa a baixar o arquivo (html2canvas + jsPDF em
+  `public/vendor`, quebra de página entre linhas da folha). **Enviar por e-mail** gera o(s) PDF(s), mostra De/Para/Cópia/
+  Assunto/Anexos para confirmar e o **servidor envia** (`POST /api/seguranca/iat|ist/:id/enviar`): para o destinatário da
+  ficha, cópia para os e-mails da obra e a ficha completa no corpo. Na IST vão os 2 PDFs (IST e Contra-Relatório). Cada
+  envio fica no **histórico** do informativo (com o PDF enviado). Modo por `EMAIL_ENVIO` (`server/email/envio.mjs`):
+  `graph` (Microsoft 365, aplicativo do SharePoint com a permissão Mail.Send), `smtp` (nodemailer) ou `arquivo`
+  (demonstração: grava o .eml em `data/exemplo/emails-enviados`). Variáveis novas em `.env.example`.
+- Supabase: rodar `supabase/migrations/005_informativos.sql` **antes** de publicar (tabelas `informativos_iat` e
+  `informativos_ist`). Testes: `tests/domain/informativos.test.mjs` e `tests/api/informativos.test.mjs`.
+
+## v25 — 23/11/2026 — Quase acidentes
+
+- **Novo tipo "Quase acidente" (QA)** no cadastro: ao escolher o tipo, abre a caixa com as 14 **Categorias Padronizadas**
+  da planilha. Obrigatórios: data, obra, categoria e descrição. Fase, função e empresa são opcionais; acidentado, parte
+  do corpo e dias de afastamento não se aplicam.
+- **Importar quase acidentes** (Administração → Segurança do Trabalho): lê a aba **Base Consolidada** (Obra, Mês, Descrição
+  do Quase Acidente, Categoria Padronizada), grava cada linha com o **último dia do mês** e usa o mesmo de-para de obras.
+  Reimportar não duplica (mesma data, obra, categoria e descrição).
+- Quase acidentes **não entram** no total de acidentes, na média de dias, nos gráficos nem na aba Segurança do Trabalho.
+  Entram só na **base da Pirâmide de Bird**.
+- **Novos níveis da Pirâmide de Bird** (definição da Unità, 23/11/2026): FT = acidente grave · CPT + SPT = lesão leve · TRJ = dano material · QA = quase acidente.
+- **Duas classificações com cores próprias**. *Classificação do acidente*: SPT verde · CPT azul · TRJ laranja · FT vermelho ·
+  QA amarelo. *Classificação da pirâmide*: grave vermelho · lesão leve azul · dano material verde · quase acidente laranja.
+  Na pirâmide, as siglas de cada nível aparecem sempre na cor da classificação do acidente.
+- **De-para em branco** (acidentes e quase acidentes): a linha é importada com o **nome da planilha**, sem vínculo com o
+  Cadastro de obras (`obraPlanilha`). Aparece no histórico, nos totais e no ranking por obra; ao editar, pode ser
+  associada a uma obra. Associar o nome numa reimportação reconhece o registro e não duplica.
+- Supabase: rodar `supabase/migrations/004_quase_acidentes.sql` **antes** de publicar.
 
 ## v24 — 23/11/2026 — de-para de obras com busca e gravação única
 

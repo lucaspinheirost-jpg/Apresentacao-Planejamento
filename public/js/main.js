@@ -28,6 +28,8 @@ import { renderAdminUsuarios } from './pages/admin-usuarios.js';
 import { renderConta } from './pages/conta.js';
 import { renderGaleria } from './pages/galeria.js';
 import { renderInicio } from './pages/inicio.js';
+import { renderInformativoIat } from './pages/informativo-iat.js';
+import { renderInformativoIst } from './pages/informativo-ist.js';
 import { renderDefinirSenha, renderLogin, retornoDoEmail } from './pages/login.js';
 import { renderResumoEconomico } from './pages/resumo-economico.js';
 import { renderResumoFisico } from './pages/resumo-fisico.js';
@@ -59,6 +61,9 @@ const SECOES_ADMIN = [
   { id: 'seguranca', nome: 'Segurança do Trabalho', render: renderAdminSeguranca, capacidade: 'editarConteudo' },
   // Sub-aba de Segurança do Trabalho (botão "Dashboard Segurança"); não aparece na lista lateral.
   { id: 'seguranca-dashboard', nome: 'Dashboard Segurança', render: renderDashboardSeguranca, capacidade: 'editarConteudo', dentroDe: 'seguranca' },
+  // Nova IAT / Nova IST (rota #/admin/seguranca-iat/<id|nova>), também dentro de Segurança do Trabalho.
+  { id: 'seguranca-iat', nome: 'IAT', render: renderInformativoIat, capacidade: 'editarConteudo', dentroDe: 'seguranca' },
+  { id: 'seguranca-ist', nome: 'IST', render: renderInformativoIst, capacidade: 'editarConteudo', dentroDe: 'seguranca' },
   { id: 'usuarios', nome: 'Usuários', render: renderAdminUsuarios, capacidade: 'administrar' },
   { id: 'fontes', nome: 'Fontes e INCC', render: renderAdminFontes, capacidade: 'editarConteudo' },
 ];
@@ -76,6 +81,7 @@ for (const visao of ['obra', 'cliente']) {
   }));
 }
 rota('/admin/:secao', ({ secao }) => paginaAdmin(SECOES_ADMIN.find((s) => s.id === secao) ?? SECOES_ADMIN[0]));
+rota('/admin/:secao/:id', ({ secao, id }) => paginaAdmin(SECOES_ADMIN.find((s) => s.id === secao) ?? SECOES_ADMIN[0], { id }));
 rota('/conta', () => paginaSimples(renderConta));
 
 // ── Shell ────────────────────────────────────────────────────────────
@@ -133,7 +139,7 @@ async function paginaApresentacao(visao, aba) {
   }
 }
 
-async function paginaAdmin(secao) {
+async function paginaAdmin(secao, params = {}) {
   if (!pode(estado.usuario.papel, secao.capacidade)) return ir('/obra/inicio');
   const alvo = h('div', { class: 'painel-admin' });
   montar(raiz, cabecalho(null, null), h('main', { class: 'conteudo' }, h('div', { class: 'admin' },
@@ -144,7 +150,7 @@ async function paginaAdmin(secao) {
   const bloqueio = estadoDosDados();
   if (bloqueio || !estado.bruto) return montar(alvo, bloqueio ?? carregando(6));
   try {
-    await secao.render(alvo);
+    await secao.render(alvo, params);
   } catch (e) {
     montar(alvo, alerta('error', 'Erro ao montar a seção', e.message));
   }
